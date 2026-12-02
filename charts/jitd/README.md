@@ -88,6 +88,8 @@ The main ones, all in [values.yaml](values.yaml):
 | `federatedIdentity.clientId` / `.audience` | `""` | Tailscale API through a federated identity instead of an OAuth client secret (above) |
 | `env` | `{}` | Plain environment variables, e.g. `OKTA_ORG_URL`, `OKTA_GRANT_ALLOWLIST` |
 | `hostname` | `jit` | The node's tailnet name |
+| `service` | `""` | Also serve :80 as this Tailscale Service (for example `svc:jit`) |
+| `hosts` | `[]` | Extra Host names jitd answers to, for example the DNS name that points at the Service |
 | `tag` | `tag:jit` | The node's tag, used in the policy snippet |
 | `https` | `false` | Serve HTTPS with a Tailscale certificate |
 | `release.version` | chart `appVersion` | Release tag to download |
