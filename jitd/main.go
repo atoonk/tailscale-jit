@@ -43,6 +43,7 @@ var version = "dev"
 
 func main() {
 	hostname := flag.String("hostname", "jit", "tailnet hostname for this node")
+	healthAddr := flag.String("health-addr", "", "local address (for example :8081) serving /healthz for a Kubernetes liveness probe: 503 when the tailscale node needs a login, which only a restart fixes; empty disables it")
 	stateDir := flag.String("state-dir", "tsnet-state", "directory for the tsnet node state (keep it; otherwise the node re-registers)")
 	dataPath := flag.String("data", "jit.db", "SQLite database for approval flows and access requests. Upgrading from an older jitd: name its .json data file, and jitd uses the .db of the same name, filled from the .json the first time (a new jit.db also picks up jit-data.json next to it). The .json is left alone")
 	apiBase := flag.String("ts-api", tsapi.DefaultBaseURL, "Tailscale API base URL")
@@ -369,6 +370,16 @@ func main() {
 	if err != nil {
 		log.Error("tsnet local client", "err", err)
 		os.Exit(1)
+	}
+	if *healthAddr != "" {
+		health := &http.Server{Addr: *healthAddr, Handler: healthHandler(lc), ReadHeaderTimeout: 10 * time.Second}
+		go func() {
+			if err := health.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Error("health listener", "err", err)
+				os.Exit(1)
+			}
+		}()
+		defer health.Close()
 	}
 	checker := &setup.Checker{
 		EnvFile: *envFile,
