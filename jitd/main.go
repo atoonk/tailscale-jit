@@ -419,12 +419,12 @@ func main() {
 	var svcLn net.Listener
 	svcFQDN := ""
 	if *service != "" {
-		sl, err := srv.ListenService(*service, tsnet.ServiceModeTCP{Port: 80})
+		sl, err := srv.ListenService(*service, tsnet.ServiceModeTCP{Port: 80, PROXYProtocolVersion: 2})
 		if err != nil {
 			log.Error("listen service", "service", *service, "err", err)
 			os.Exit(1)
 		}
-		svcLn, svcFQDN = sl, strings.TrimSuffix(sl.FQDN, ".")
+		svcLn, svcFQDN = proxyListener(sl), strings.TrimSuffix(sl.FQDN, ".")
 		log.Info("serving as Tailscale Service", "service", *service, "fqdn", svcFQDN)
 	}
 
