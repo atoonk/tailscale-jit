@@ -18,15 +18,17 @@ type fakeKeys struct {
 	createErr error
 	created   []string // tags of each key
 	ttl       time.Duration
+	ephemeral bool
 	deleted   []string
 }
 
-func (f *fakeKeys) CreateAuthKey(_ context.Context, tags []string, ttl time.Duration, _ string) (tsapi.AuthKey, error) {
+func (f *fakeKeys) CreateAuthKey(_ context.Context, tags []string, ttl time.Duration, _ string, ephemeral bool) (tsapi.AuthKey, error) {
 	if f.createErr != nil {
 		return tsapi.AuthKey{}, f.createErr
 	}
 	f.created = append(f.created, tags...)
 	f.ttl = ttl
+	f.ephemeral = ephemeral
 	return tsapi.AuthKey{ID: "kABC", Key: "tskey-auth-kABC-secret"}, nil
 }
 
@@ -52,7 +54,7 @@ func TestFederatedNodeKey(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &fakeKeys{}
 			srv := &tsnet.Server{}
-			cleanup, err := federatedNodeKey(context.Background(), srv, "tag:jit", tc.vars, func(map[string]string) (authKeys, error) { return f, nil })
+			cleanup, err := federatedNodeKey(context.Background(), srv, "tag:jit", true, tc.vars, func(map[string]string) (authKeys, error) { return f, nil })
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -68,7 +70,7 @@ func TestFederatedNodeKey(t *testing.T) {
 			if srv.AuthKey != "tskey-auth-kABC-secret" || !slices.Equal(srv.AdvertiseTags, []string{"tag:jit"}) {
 				t.Errorf("server = %+v", srv)
 			}
-			if !slices.Equal(f.created, []string{"tag:jit"}) || f.ttl != nodeKeyTTL {
+			if !slices.Equal(f.created, []string{"tag:jit"}) || f.ttl != nodeKeyTTL || !f.ephemeral {
 				t.Errorf("created %v with ttl %v", f.created, f.ttl)
 			}
 			if err := cleanup(context.Background()); err != nil || !slices.Equal(f.deleted, []string{"kABC"}) {
@@ -81,7 +83,7 @@ func TestFederatedNodeKey(t *testing.T) {
 func TestFederatedNodeKeyCreateFails(t *testing.T) {
 	f := &fakeKeys{createErr: errors.New("403 missing scope")}
 	srv := &tsnet.Server{}
-	cleanup, err := federatedNodeKey(context.Background(), srv, "tag:jit", map[string]string{"TS_OAUTH_CLIENT_ID": "cid", "TS_ID_TOKEN": "jwt"}, func(map[string]string) (authKeys, error) { return f, nil })
+	cleanup, err := federatedNodeKey(context.Background(), srv, "tag:jit", true, map[string]string{"TS_OAUTH_CLIENT_ID": "cid", "TS_ID_TOKEN": "jwt"}, func(map[string]string) (authKeys, error) { return f, nil })
 	if err == nil || cleanup != nil || srv.AuthKey != "" || srv.AdvertiseTags != nil {
 		t.Fatalf("err %v, cleanup %v, server %+v", err, cleanup != nil, srv)
 	}

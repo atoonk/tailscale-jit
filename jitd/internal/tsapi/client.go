@@ -386,16 +386,17 @@ type AuthKey struct {
 	Key string `json:"key"`
 }
 
-// CreateAuthKey creates a single-use, preauthorized, non-ephemeral auth key
-// for a device with tags, expiring after ttl. It needs the auth_keys scope
+// CreateAuthKey creates a single-use, preauthorized auth key for a device with
+// tags, expiring after ttl. With ephemeral, the device is removed from the
+// tailnet once it has been offline a while. It needs the auth_keys scope
 // and the tags on the credential.
-func (c *HTTP) CreateAuthKey(ctx context.Context, tags []string, ttl time.Duration, description string) (AuthKey, error) {
+func (c *HTTP) CreateAuthKey(ctx context.Context, tags []string, ttl time.Duration, description string, ephemeral bool) (AuthKey, error) {
 	in := map[string]any{
 		"capabilities": map[string]any{
 			"devices": map[string]any{
 				"create": map[string]any{
 					"reusable":      false,
-					"ephemeral":     false,
+					"ephemeral":     ephemeral,
 					"preauthorized": true,
 					"tags":          tags,
 				},

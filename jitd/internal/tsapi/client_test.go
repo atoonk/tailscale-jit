@@ -331,7 +331,7 @@ func TestCreateAuthKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	k, err := c.CreateAuthKey(context.Background(), []string{"tag:jit"}, 10*time.Minute, "jitd node")
+	k, err := c.CreateAuthKey(context.Background(), []string{"tag:jit"}, 10*time.Minute, "jitd node", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +343,7 @@ func TestCreateAuthKey(t *testing.T) {
 		t.Fatalf("call = %s %s", call.method, call.path)
 	}
 	create := call.body["capabilities"].(map[string]any)["devices"].(map[string]any)["create"].(map[string]any)
-	if create["reusable"] != false || create["ephemeral"] != false || create["preauthorized"] != true {
+	if create["reusable"] != false || create["ephemeral"] != true || create["preauthorized"] != true {
 		t.Errorf("create = %v", create)
 	}
 	if tags := create["tags"].([]any); len(tags) != 1 || tags[0] != "tag:jit" {
@@ -357,7 +357,7 @@ func TestCreateAuthKey(t *testing.T) {
 func TestCreateAuthKeyEmptyResponse(t *testing.T) {
 	srv, _ := fakeAPI(t, 200, `{}`)
 	c, _ := NewFromValues(context.Background(), srv.URL, map[string]string{"TS_API_KEY": "tskey-api-x"})
-	if _, err := c.CreateAuthKey(context.Background(), []string{"tag:jit"}, time.Minute, "x"); err == nil {
+	if _, err := c.CreateAuthKey(context.Background(), []string{"tag:jit"}, time.Minute, "x", false); err == nil {
 		t.Fatal("no error for a response without a key")
 	}
 }

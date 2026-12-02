@@ -43,6 +43,7 @@ var version = "dev"
 
 func main() {
 	hostname := flag.String("hostname", "jit", "tailnet hostname for this node")
+	ephemeral := flag.Bool("ephemeral", true, "register the tsnet node as ephemeral, so Tailscale removes it once it has been offline a while (a replaced pod leaves no stale machine behind); -ephemeral=false keeps it until deleted")
 	stateDir := flag.String("state-dir", "tsnet-state", "directory for the tsnet node state (keep it; otherwise the node re-registers)")
 	dataPath := flag.String("data", "jit.db", "SQLite database for approval flows and access requests. Upgrading from an older jitd: name its .json data file, and jitd uses the .db of the same name, filled from the .json the first time (a new jit.db also picks up jit-data.json next to it). The .json is left alone")
 	apiBase := flag.String("ts-api", tsapi.DefaultBaseURL, "Tailscale API base URL")
@@ -317,8 +318,9 @@ func main() {
 		os.Exit(1)
 	}
 	srv := &tsnet.Server{
-		Hostname: *hostname,
-		Dir:      *stateDir,
+		Hostname:  *hostname,
+		Dir:       *stateDir,
+		Ephemeral: *ephemeral,
 		UserLogf: func(format string, args ...any) {
 			log.Info("tsnet: " + strings.TrimSpace(fmt.Sprintf(format, args...)))
 		},
@@ -337,7 +339,7 @@ func main() {
 	if vars, err := nodeKeyVars(*envFile); err != nil {
 		log.Warn("cannot read the Tailscale credentials for the node's auth key", "err", err)
 	} else {
-		deleteNodeKey, err = federatedNodeKey(ctx, srv, *jitTag, vars, func(vars map[string]string) (authKeys, error) {
+		deleteNodeKey, err = federatedNodeKey(ctx, srv, *jitTag, *ephemeral, vars, func(vars map[string]string) (authKeys, error) {
 			return tsapi.NewFromValues(ctx, *apiBase, vars)
 		})
 		if err != nil {

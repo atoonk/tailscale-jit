@@ -17,7 +17,7 @@ const nodeKeyTTL = 10 * time.Minute
 
 // authKeys is the part of the Tailscale API that federatedNodeKey uses.
 type authKeys interface {
-	CreateAuthKey(ctx context.Context, tags []string, ttl time.Duration, description string) (tsapi.AuthKey, error)
+	CreateAuthKey(ctx context.Context, tags []string, ttl time.Duration, description string, ephemeral bool) (tsapi.AuthKey, error)
 	DeleteAuthKey(ctx context.Context, id string) error
 }
 
@@ -27,7 +27,7 @@ type authKeys interface {
 // key either. The federated identity needs the auth_keys scope and tag.
 //
 // On every start, not only the first, it creates a single-use auth key for
-// tag that expires after nodeKeyTTL, hands it to tsnet, and has the node
+// tag (ephemeral when ephemeral is set) that expires after nodeKeyTTL, hands it to tsnet, and has the node
 // advertise tag. tsnet only uses the key when the node has to log in: a new
 // node, or one whose node key expired or that was logged out. A running node
 // ignores it. Advertising tag every time matters: a tagged node started
@@ -36,7 +36,7 @@ type authKeys interface {
 // The returned cleanup deletes the key; call it once the node is up. It is
 // nil when nothing was done: with TS_AUTHKEY, without a federated identity,
 // or with an OAuth client secret (that client is used for the API then).
-func federatedNodeKey(ctx context.Context, srv *tsnet.Server, tag string, vars map[string]string, newClient func(map[string]string) (authKeys, error)) (cleanup func(context.Context) error, err error) {
+func federatedNodeKey(ctx context.Context, srv *tsnet.Server, tag string, ephemeral bool, vars map[string]string, newClient func(map[string]string) (authKeys, error)) (cleanup func(context.Context) error, err error) {
 	if vars["TS_AUTHKEY"] != "" || vars["TS_AUTH_KEY"] != "" || tsapi.CredentialKind(vars) != "federated" {
 		return nil, nil
 	}
@@ -44,7 +44,7 @@ func federatedNodeKey(ctx context.Context, srv *tsnet.Server, tag string, vars m
 	if err != nil {
 		return nil, err
 	}
-	key, err := c.CreateAuthKey(ctx, []string{tag}, nodeKeyTTL, "jitd node")
+	key, err := c.CreateAuthKey(ctx, []string{tag}, nodeKeyTTL, "jitd node", ephemeral)
 	if err != nil {
 		return nil, err
 	}
