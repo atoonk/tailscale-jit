@@ -87,6 +87,12 @@ spec:
           args:
             - -hostname={{ .Values.hostname }}
             - -tag={{ .Values.tag }}
+            {{- with .Values.service }}
+            - -service={{ . }}
+            {{- end }}
+            {{- with .Values.hosts }}
+            - -hosts={{ join "," . }}
+            {{- end }}
             - -state-dir=/data/tsnet-state
             - -data=/data/jit.db
             - -env-file=/data/env

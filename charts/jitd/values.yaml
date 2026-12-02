@@ -31,6 +31,12 @@ imagePullSecrets: []
 
 # Tailnet hostname of jitd's node. People open http://<hostname>/.
 hostname: jit
+# Also serve :80 as this Tailscale Service (for example svc:jit), so any running
+# jitd node can host it behind one stable address. Empty means node address only.
+service: ""
+# Extra names jitd answers to (Host header), for example a DNS name that points
+# at the Service.
+hosts: []
 # Tag jitd's node runs as; used in the policy snippet.
 tag: tag:jit
 # Principals who manage approval flows and see every request: logins,
