@@ -1175,7 +1175,9 @@ func (r *recorder) list() []string {
 func TestNotifierSeesEveryChange(t *testing.T) {
 	h := newHarness(t)
 	rec := &recorder{}
+	audit := &recorder{}
 	h.svc.Notify = rec
+	h.svc.Audit = audit
 	w := h.workflow(t, Workflow{Name: "DB", Attribute: "db_ro", Requesters: []Principal{"autogroup:member"}, Approvers: []Principal{"bob@example.com", "group:sre"},
 		MaxDuration: Duration(time.Hour), ApprovalsRequired: 2})
 	r, err := h.svc.Submit(ctx, alice, NewRequest{WorkflowID: w.ID, Duration: Duration(30 * time.Minute), Reason: "x"})
@@ -1214,6 +1216,9 @@ func TestNotifierSeesEveryChange(t *testing.T) {
 		r3.ID + " cancelled cancelled ",
 	}
 	got := rec.list()
+	if strings.Join(audit.list(), "\n") != strings.Join(got, "\n") {
+		t.Errorf("audit events:\n%s\nnotify events:\n%s", strings.Join(audit.list(), "\n"), strings.Join(got, "\n"))
+	}
 	// The approval's read-back confirms at once with the fake API.
 	for i, g := range got {
 		if g == r.ID+" confirmed approved " {

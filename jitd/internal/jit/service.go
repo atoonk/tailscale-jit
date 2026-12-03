@@ -58,6 +58,9 @@ type Service struct {
 	// Notify, if set, is told about every change to an access request once
 	// it is saved (see Notifier).
 	Notify Notifier
+	// Audit, if set, is told about the same changes as Notify. It is a
+	// separate listener so the audit log does not replace Slack.
+	Audit Notifier
 
 	mu sync.Mutex
 	// groupMu serialises changes to group memberships, of every provider,
@@ -90,10 +93,18 @@ type Notifier interface {
 	RequestChanged(r *AccessRequest, ev Event)
 }
 
-// emit tells the Notifier about a saved change to r.
+// emit tells Notify and Audit about a saved change to r. Each gets its own
+// copy. Both are called while the service lock is held, so they must return
+// at once and must not call back into the Service.
 func (s *Service) emit(r *AccessRequest, ev Event) {
-	if s.Notify != nil && r != nil {
+	if r == nil {
+		return
+	}
+	if s.Notify != nil {
 		s.Notify.RequestChanged(clone(r), ev)
+	}
+	if s.Audit != nil {
+		s.Audit.RequestChanged(clone(r), ev)
 	}
 }
 
