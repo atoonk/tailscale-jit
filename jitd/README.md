@@ -1007,6 +1007,34 @@ Two things to know:
   stop jitd first and copy `jit.db-wal` along with `jit.db` if it's there:
   after a crash, the latest changes are still in it.
 
+### Request history in the logs
+
+Start jitd with `-audit-log` and every saved change to a request is one
+JSON line on stderr, alongside the text logs. Without that flag, jitd does
+not write these lines. A restart does not print the history again. The line
+is the request as it is after that change: who asked (`requester.login`), who
+approved (`approvals`), what (`workflow_name`, `resources`, `attribute`),
+when (`created_at`, `approved_at`, and `timeline`), and the end. When the
+access window passes, a separate line has `event.type` `expired`. A later
+line with `event.type` `removed` means the device attribute was read back
+gone. Access ended early is a `revoked` line. Keep the latest line for each
+request id.
+
+```json
+{"severity":"INFO","msg":"jit request","event":{"type":"approved","actor":"bob@example.com","at":"2026-12-02T16:00:00Z"},"request":{}}
+```
+
+jitd does not write a bucket. A Cloud Logging sink with the filter
+`jsonPayload.msg="jit request"` copies these lines into a bucket. The
+`severity` field is `INFO`, so Cloud Logging does not record the line as an
+error just because it was written to stderr. On GKE,
+container stderr is already collected. A GCE VM needs the Ops Agent. The
+Mac and EC2 installs need something to forward stderr or journald; until
+then the lines stay on the host.
+
+On the systemd service, add `-audit-log` to `ExecStart` and restart. In the
+Helm chart, set `auditLog: true`.
+
 ### Upgrading to a new release
 
 Moving to a newer jitd is three things: download the binary from the
@@ -1232,6 +1260,7 @@ expired attribute about a minute after the expiry time (we measured about
 | `-policy-snippet` | | print the policy snippet for the current flows and exit |
 | `-ts-api` | `https://api.tailscale.com` | Tailscale API base URL, for testing |
 | `-verbose` | off | log the tsnet backend and every HTTP request |
+| `-audit-log` | off | while running, write one JSON line to stderr for each access-request change |
 
 Environment variables fill in whatever the env file doesn't set, which is
 handy in a container. `TS_AUTHKEY` is only needed on the first start. An API

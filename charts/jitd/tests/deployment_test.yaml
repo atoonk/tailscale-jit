@@ -70,6 +70,7 @@ tests:
     set:
       admins: [you@example.com, group:jit-admins]
       https: true
+      auditLog: true
       extraArgs: [-ts-api=https://api.example.com]
     asserts:
       - contains:
@@ -78,6 +79,9 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].args
           content: -https
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: -audit-log
       - contains:
           path: spec.template.spec.containers[0].args
           content: -state-dir=/data/tsnet-state
@@ -94,6 +98,9 @@ tests:
       - notContains:
           path: spec.template.spec.containers[0].args
           content: -admins=
+      - notContains:
+          path: spec.template.spec.containers[0].args
+          content: -audit-log
       - notExists:
           path: spec.template.spec.containers[0].envFrom
 

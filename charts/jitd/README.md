@@ -90,6 +90,7 @@ The main ones, all in [values.yaml](values.yaml):
 | `hostname` | `jit` | The node's tailnet name |
 | `tag` | `tag:jit` | The node's tag, used in the policy snippet |
 | `https` | `false` | Serve HTTPS with a Tailscale certificate |
+| `auditLog` | `false` | Pass `-audit-log`: one JSON line on stderr for each access-request change |
 | `release.version` | chart `appVersion` | Release tag to download |
 | `release.arch` | `amd64` | `amd64` or `arm64`. Pods are pinned to nodes of this architecture. |
 | `release.sha256.<arch>` | for `appVersion` | sha256 of `jitd-linux-<arch>`, from the release's `SHA256SUMS` |

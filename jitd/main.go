@@ -50,6 +50,7 @@ func main() {
 	jitTag := flag.String("tag", "tag:jit", "tag this node runs as (used in the policy snippet)")
 	expiryInterval := flag.Duration("expiry-interval", 30*time.Second, "how often to mark approved requests past their expiry as expired")
 	policySnippet := flag.Bool("policy-snippet", false, "print the policy-file snippet for the current approval flows and exit")
+	auditLog := flag.Bool("audit-log", false, "while running, write one JSON line to stderr for each access-request change")
 	admins := flag.String("admins", "", "comma-separated principals who may manage approval flows and see every request (logins, group:, okta:, tag:); nobody if empty")
 	https := flag.Bool("https", false, "serve HTTPS on :443 with a Tailscale certificate (needs HTTPS enabled for the tailnet); :80 then redirects")
 	verbose := flag.Bool("verbose", false, "log tsnet backend and every HTTP request")
@@ -94,6 +95,9 @@ func main() {
 		log.Warn("other users can read the database; run: chmod 600 "+store.Path, "mode", store.Mode)
 	}
 	svc := &jit.Service{Store: store, Log: log, UIPorts: []string{"tcp:80"}}
+	if *auditLog {
+		svc.Audit = jit.RequestLog{}
+	}
 	if *https {
 		svc.UIPorts = []string{"tcp:80", "tcp:443"} // :80 redirects to :443
 	}

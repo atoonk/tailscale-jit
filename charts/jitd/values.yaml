@@ -44,6 +44,8 @@ https: false
 expiryInterval: 30s
 # Log tsnet's backend and every HTTP request.
 verbose: false
+# While running, write one JSON line to stderr for each access-request change.
+auditLog: false
 # More jitd flags, e.g. ["-ts-api=https://api.tailscale.com"].
 extraArgs: []
 
