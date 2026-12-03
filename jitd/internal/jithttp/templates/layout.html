@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · Tailscale JIT access</title>
 <link rel="stylesheet" href="/static/style.css">
+<script src="/static/theme.js"></script>
 <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -27,6 +28,11 @@
     <a href="/api/docs">API docs</a>
     {{end}}
   </nav>
+  <div class="themepick views" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system" aria-pressed="true">System</button>
+    <button type="button" data-theme-set="light" aria-pressed="false">Light</button>
+    <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+  </div>
   <div class="me">
     {{with .Me}}
       <span class="avatar">{{if .Tagged}}T{{else}}{{initial .Login}}{{end}}</span>

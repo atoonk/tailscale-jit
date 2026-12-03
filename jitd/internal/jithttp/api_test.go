@@ -333,6 +333,12 @@ func TestWebPages(t *testing.T) {
 		{"nobody", "/requests", 200, []string{"No identity"}},
 		{"alice", "/requests/req_missing", 404, []string{"not found"}},
 		{"alice", "/static/app.js", 200, []string{"/v1/requests"}},
+		{"alice", "/", 200, []string{`<script src="/static/theme.js"></script>`, `data-theme-set="system"`, `data-theme-set="light"`, `data-theme-set="dark"`}},
+		{"nobody", "/requests", 200, []string{`data-theme-set="dark"`}},
+		{"alice", "/requests/req_missing", 404, []string{`data-theme-set="dark"`}},
+		{"alice", "/policy", 403, []string{`data-theme-set="dark"`}},
+		{"alice", "/static/theme.js", 200, []string{"jit.theme", "data-theme"}},
+		{"alice", "/static/style.css", 200, []string{`:root[data-theme="dark"]`, `:root:not([data-theme="light"])`}},
 		{"root", "/admin/integrations/tailscale", 200, []string{"no setup check", "Tailscale"}},
 		{"alice", "/admin/integrations/tailscale", 403, []string{"Admins only"}},
 	} {
