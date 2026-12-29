@@ -539,7 +539,7 @@ func (b *Bot) requestURL(r *jit.AccessRequest) string {
 }
 
 func (b *Bot) message(ctx context.Context, api slack.API, r *jit.AccessRequest, w *jit.Workflow) slack.Message {
-	in := renderInput{R: r, W: w, URL: b.requestURL(r), Buttons: buttonsFor(w), Counted: len(r.Approvals)}
+	in := renderInput{R: r, W: w, URL: b.requestURL(r), Buttons: buttonsFor(w), Revoke: revokeFor(w), Counted: len(r.Approvals)}
 	if w != nil {
 		cr := *r
 		b.Svc.CountVotes(ctx, &cr)

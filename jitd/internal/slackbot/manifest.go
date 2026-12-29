@@ -34,7 +34,7 @@ func Manifest() map[string]any {
 		"features": map[string]any{
 			"bot_user": map[string]any{"display_name": AppName, "always_online": true},
 			"slash_commands": []map[string]any{{
-				"command": "/jit", "description": "Request access, and see your requests and the ones waiting for you", "usage_hint": "[request | help]", "should_escape": false,
+				"command": "/jit", "description": "Request access, and see your requests and the ones waiting for you", "usage_hint": "[request [flow] [for <duration>] [because <reason>] | help]", "should_escape": false,
 			}},
 		},
 		"oauth_config": map[string]any{"scopes": map[string][]string{"bot": Scopes}},

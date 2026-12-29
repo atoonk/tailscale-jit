@@ -122,6 +122,20 @@ func Select(actionID, placeholder string, options []Text, initial Text) Element 
 	return e
 }
 
+// Initial pre-fills a text input.
+func (e Element) Initial(s string) Element {
+	if s != "" {
+		e["initial_value"] = s
+	}
+	return e
+}
+
+// Confirm makes a button ask "are you sure" before Slack reports the click.
+func (e Element) Confirm(title, text, ok string) Element {
+	e["confirm"] = map[string]any{"title": Plain(title), "text": Plain(text), "confirm": Plain(ok), "deny": Plain("Cancel"), "style": "danger"}
+	return e
+}
+
 // TextInput is a plain text field.
 func TextInput(actionID, placeholder string, multiline bool) Element {
 	return Element{"type": "plain_text_input", "action_id": actionID, "multiline": multiline, "placeholder": Plain(placeholder)}
@@ -148,15 +162,19 @@ type Envelope struct {
 type Interaction struct {
 	Type      string `json:"type"`
 	TriggerID string `json:"trigger_id"`
-	User      struct {
+	// ResponseURL answers a click on a message, privately, even where the
+	// bot can't post (see API.Respond).
+	ResponseURL string `json:"response_url"`
+	User        struct {
 		ID string `json:"id"`
 	} `json:"user"`
 	Channel struct {
 		ID string `json:"id"`
 	} `json:"channel"`
 	Container struct {
-		ChannelID string `json:"channel_id"`
-		MessageTS string `json:"message_ts"`
+		ChannelID   string `json:"channel_id"`
+		MessageTS   string `json:"message_ts"`
+		IsEphemeral bool   `json:"is_ephemeral"` // the /jit reply, not a request message
 	} `json:"container"`
 	Actions []struct {
 		ActionID string `json:"action_id"`

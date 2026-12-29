@@ -939,15 +939,23 @@ send each approver a direct message.
   the host's internet connection, like its Tailscale API calls. Slack never
   connects to jitd, which stays tailnet-only. The "Open" button on a message
   links to the request page, which only works on the tailnet.
-- **Same rules.** Approve and Decline in Slack go through the same checks as
-  the browser. Revoking stays in the browser. `/jit` lists what is waiting
-  for you and your own requests.
+- **Same rules.** Approve, Decline and Revoke in Slack go through the same
+  checks as the browser. `/jit` lists what is waiting for you, with Approve
+  and Decline, and your own requests. Active and scheduled access has a
+  Revoke button, which asks to confirm, in that list and on the request
+  message. The requester, the flow's approvers and admins may revoke; anyone
+  else who presses it is told so privately.
 - **Requesting from Slack.** `/jit request` opens a form: approval flow,
   device, duration and reason. In the browser the device is the one you are
   on; Slack can't know that, so the form lists your own devices (untagged,
   owned by your login) from the Tailscale API, and jitd checks again on
   submit that the device is still yours. This uses the API's device list,
   which needs the **Devices → Core: Read** scope.
+  In one line: `/jit request <flow> [for <duration>] [because <reason>]`.
+  The flow is its name or a part of it that only one flow you can request
+  has. The request is filed at once only if the flow, duration and reason are
+  clear and you have exactly one device; otherwise the form opens with what
+  was understood.
 - **Identity is the one difference.** In the browser, Tailscale says who you
   are. In Slack, jitd takes the clicker's Slack email and uses it as their
   Tailscale login. Only full members of the connected workspace (no guests,
@@ -959,8 +967,8 @@ send each approver a direct message.
   that made it. Someone whose Tailscale login is not their Slack email can't
   decide from Slack; the Slack page lists every approver and whether they
   match. For flows where that trust is not enough, turn on **Decide in the
-  browser only**: their messages carry no buttons, and jitd refuses any
-  decision from Slack on them.
+  browser only**: Slack shows no Approve, Decline or Revoke for them, and
+  jitd refuses any decision or revoke from Slack.
 - **The tokens** are kept in the database and never shown again; Disconnect
   revokes the bot token in Slack. To keep them out of the database, set
   `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN` and `SLACK_ALLOWED_DOMAINS` in the env

@@ -33,7 +33,11 @@ const slowCall = 20 * time.Second
 // them can take longer than Slack allows before the command's trigger
 // expires, so the form opens with a placeholder and fills in afterwards.
 // ok is false when no form was opened, with m saying why.
-func (b *Bot) openRequestForm(ctx context.Context, api slack.API, triggerID, userID string) (m slack.Message, ok bool) {
+//
+// line is what followed "/jit request". The same window serves it: finding
+// out what it means takes too long to do before the trigger expires, so it
+// either files from here and shows the outcome, or shows the form.
+func (b *Bot) openRequestForm(ctx context.Context, api slack.API, triggerID, userID, line string) (m slack.Message, ok bool) {
 	viewID, err := api.OpenView(ctx, triggerID, notice("Request access", ":hourglass_flowing_sand: Loading your approval flows and devices…"))
 	if err != nil {
 		b.log().Warn("slack: opening the request form", "err", err)
@@ -43,7 +47,7 @@ func (b *Bot) openRequestForm(ctx context.Context, api slack.API, triggerID, use
 	go func() {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), slowCall)
 		defer cancel()
-		v := b.requestForm(ctx, api, userID)
+		v := b.requestForm(ctx, api, userID, line)
 		if err := api.UpdateView(ctx, viewID, v); err != nil {
 			b.log().Warn("slack: filling the request form", "err", err)
 		}
@@ -52,7 +56,9 @@ func (b *Bot) openRequestForm(ctx context.Context, api slack.API, triggerID, use
 }
 
 // requestForm is the form for userID, or a notice saying why there is none.
-func (b *Bot) requestForm(ctx context.Context, api slack.API, userID string) slack.View {
+// With a line that leaves nothing to ask, it files the request instead and
+// says how that went.
+func (b *Bot) requestForm(ctx context.Context, api slack.API, userID, line string) slack.View {
 	base := strings.TrimSuffix(b.BaseURL, "/")
 	id, err := b.resolve(ctx, api, userID)
 	if err != nil {
@@ -71,32 +77,69 @@ func (b *Bot) requestForm(ctx context.Context, api slack.API, userID string) sla
 		return notice("Request access", fmt.Sprintf("Tailscale has no devices for *%s*. Access is given to a device, so log in to Tailscale as %s on the device that needs it, then try again.", esc(id.Login), esc(id.Login)))
 	}
 
+	var want oneLineRequest
+	if line != "" {
+		want = parseRequestLine(line, flows)
+		if nr, ok := want.complete(); ok && len(devices) == 1 {
+			return b.fileRequest(ctx, api, userID, nr, devices[0].NodeID)
+		}
+		if len(devices) > 1 {
+			want.problems = append(want.problems, "Pick which of your devices gets the access.")
+		}
+	}
+
 	var flowOpts []slack.Text
+	var firstFlow slack.Text
 	for _, f := range flows {
-		flowOpts = append(flowOpts, slack.Option(fmt.Sprintf("%s (up to %s)", f.WorkflowName, f.MaxDuration.Human()), f.WorkflowID))
+		o := slack.Option(fmt.Sprintf("%s (up to %s)", f.WorkflowName, f.MaxDuration.Human()), f.WorkflowID)
+		flowOpts = append(flowOpts, o)
+		if want.flow != nil && f.WorkflowID == want.flow.WorkflowID {
+			firstFlow = o
+		}
 	}
 	var devOpts []slack.Text
 	for _, d := range devices {
 		devOpts = append(devOpts, slack.Option(deviceLabel(d), d.NodeID))
 	}
 	var durOpts []slack.Text
+	var firstDur slack.Text
 	for _, d := range durationChoices {
 		v, _ := jit.ParseDuration(d)
-		durOpts = append(durOpts, slack.Option(jit.Duration(v).Human(), d))
+		o := slack.Option(jit.Duration(v).Human(), d)
+		durOpts = append(durOpts, o)
+		if jit.Duration(v) == want.duration {
+			firstDur = o
+		}
 	}
-	var firstFlow slack.Text
-	if len(flowOpts) == 1 {
+	if firstDur == nil && want.duration > 0 { // not one of the usual choices
+		firstDur = slack.Option(want.duration.Human(), time.Duration(want.duration).String())
+		durOpts = append(durOpts, firstDur)
+	}
+	// Picking for them is fine for the bare command; after a one-line one,
+	// only what was understood (or the only device) is filled in.
+	if line == "" && len(flowOpts) == 1 {
 		firstFlow = flowOpts[0]
+	}
+	var firstDev slack.Text
+	if line == "" || len(devOpts) == 1 {
+		firstDev = devOpts[0]
+	}
+	intro := fmt.Sprintf("Requesting as *%s*. Access is given to the device you pick, once an approver says yes.", esc(id.Login))
+	if len(want.problems) > 0 {
+		intro += "\n:warning: " + esc(strings.Join(want.problems, " "))
+		if len(intro) > 2900 { // a section's text is capped at 3000
+			intro = strings.ToValidUTF8(intro[:2900], "") + "…"
+		}
 	}
 	return slack.View{
 		Type: "modal", CallbackID: requestView,
 		Title: slack.Plain("Request access"), Submit: slack.Plain("Request"), Close: slack.Plain("Cancel"),
 		Blocks: []slack.Block{
-			slack.Section(slack.Mrkdwn(fmt.Sprintf("Requesting as *%s*. Access is given to the device you pick, once an approver says yes.", esc(id.Login)))),
+			slack.Section(slack.Mrkdwn(intro)),
 			slack.InputBlock(flowBlock, "Approval flow", slack.Select(flowBlock, "Pick a flow", flowOpts, firstFlow), false, ""),
-			slack.InputBlock(deviceBlock, "Device", slack.Select(deviceBlock, "Pick a device", devOpts, devOpts[0]), false, "Your own devices, most recently seen first."),
-			slack.InputBlock(durationBlock, "For how long", slack.Select(durationBlock, "The flow's default", durOpts, nil), true, "Leave empty for the flow's default. Each flow has a maximum."),
-			slack.InputBlock(reasonBlock, "Reason", slack.TextInput(reasonInput, "What do you need it for?", true), false, "Approvers see this."),
+			slack.InputBlock(deviceBlock, "Device", slack.Select(deviceBlock, "Pick a device", devOpts, firstDev), false, "Your own devices, most recently seen first."),
+			slack.InputBlock(durationBlock, "For how long", slack.Select(durationBlock, "The flow's default", durOpts, firstDur), true, "Leave empty for the flow's default. Each flow has a maximum."),
+			slack.InputBlock(reasonBlock, "Reason", slack.TextInput(reasonInput, "What do you need it for?", true).Initial(want.reason), false, "Approvers see this."),
 		},
 	}
 }
