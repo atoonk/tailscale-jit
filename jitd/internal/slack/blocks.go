@@ -148,15 +148,19 @@ type Envelope struct {
 type Interaction struct {
 	Type      string `json:"type"`
 	TriggerID string `json:"trigger_id"`
-	User      struct {
+	// ResponseURL answers a click on a message, privately, even where the
+	// bot can't post (see API.Respond).
+	ResponseURL string `json:"response_url"`
+	User        struct {
 		ID string `json:"id"`
 	} `json:"user"`
 	Channel struct {
 		ID string `json:"id"`
 	} `json:"channel"`
 	Container struct {
-		ChannelID string `json:"channel_id"`
-		MessageTS string `json:"message_ts"`
+		ChannelID   string `json:"channel_id"`
+		MessageTS   string `json:"message_ts"`
+		IsEphemeral bool   `json:"is_ephemeral"` // the /jit reply, not a request message
 	} `json:"container"`
 	Actions []struct {
 		ActionID string `json:"action_id"`

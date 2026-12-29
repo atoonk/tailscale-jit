@@ -376,6 +376,21 @@ func Interactive(user, channel, ts, actionID, value string) Envelope {
 	return Envelope{EnvelopeID: "env-" + actionID + "-" + ts, Type: "interactive", Payload: p}
 }
 
+// ListClick is Interactive from an ephemeral slash-command reply: Slack
+// marks the container ephemeral and gives a response_url.
+func ListClick(user, channel, actionID, value string) Envelope {
+	env := Interactive(user, channel, "list."+user+"."+value, actionID, value)
+	var p map[string]any
+	_ = json.Unmarshal(env.Payload, &p)
+	p["response_url"] = ListResponseURL(user)
+	p["container"] = map[string]any{"channel_id": channel, "is_ephemeral": true}
+	env.Payload, _ = json.Marshal(p)
+	return env
+}
+
+// ListResponseURL is the response URL ListClick gives user's click.
+func ListResponseURL(user string) string { return "https://hooks.slack.com/actions/fake/" + user }
+
 // Submission builds a view_submission envelope for a modal.
 func Submission(user, callbackID, private string, values map[string]map[string]string) Envelope {
 	vals := map[string]map[string]map[string]string{}

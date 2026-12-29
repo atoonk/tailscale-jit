@@ -82,16 +82,7 @@ func (b *Bot) onAction(ctx context.Context, api slack.API, in *slack.Interaction
 	if a.ActionID != actionApprove && a.ActionID != actionDecline {
 		return // Open is a link; Slack still reports the click
 	}
-	channel := in.Container.ChannelID
-	if channel == "" {
-		channel = in.Channel.ID
-	}
-	say := func(format string, args ...any) {
-		msg := fmt.Sprintf(format, args...)
-		if err := api.PostEphemeral(ctx, channel, in.User.ID, slack.Message{Text: msg, Blocks: []slack.Block{slack.Section(slack.Mrkdwn(msg))}}); err != nil {
-			b.log().Warn("slack: ephemeral reply", "err", err)
-		}
-	}
+	say := func(format string, args ...any) { b.reply(ctx, api, in, text(fmt.Sprintf(format, args...))) }
 	reqID := a.Value
 	link := b.requestLink(reqID)
 	if a.ActionID == actionDecline {
@@ -125,11 +116,20 @@ func (b *Bot) onAction(ctx context.Context, api slack.API, in *slack.Interaction
 		b.RequestChanged(r, jit.Event{}) // the buttons should not be there; redraw
 		return
 	}
-	if _, err := b.Svc.Approve(ctx, id, reqID, ""); err != nil {
+	r, err = b.Svc.Approve(ctx, id, reqID, "")
+	if err != nil {
 		say(":no_entry: Couldn't approve: %s (Slack matched you to *%s*.)", esc(jit.AsError(err).Message), esc(id.Login))
 		return
 	}
-	// The message updates itself through the notifier.
+	// A request message updates itself through the notifier; the /jit list
+	// doesn't, so say how it went there.
+	if in.Container.IsEphemeral {
+		outcome := "approved"
+		if r.Status == jit.StatusPending {
+			outcome = "recorded your approval; it still needs another approver"
+		}
+		say(":white_check_mark: *%s* for %s: %s. <%s|Open the request>", esc(r.WorkflowName), esc(r.Requester.Actor()), outcome, link)
+	}
 	b.log().Info("slack: approved", "id", reqID, "login", id.Login, "slack_user", id.SlackUser)
 }
 
@@ -246,6 +246,19 @@ func (b *Bot) onCommand(ctx context.Context, api slack.API, cmd *slack.SlashComm
 		blocks = append(blocks, slack.SectionButton(slack.Mrkdwn(fmt.Sprintf("*%s* · %s for %s, on `%s`\n> %s",
 			esc(r.WorkflowName), esc(r.Requester.Actor()), r.Duration.Human(), esc(r.Requester.DeviceName), esc(oneLine(r.Reason, 120)))),
 			slack.LinkButton(actionOpen+"_"+r.ID, "Review", b.requestLink(r.ID))))
+		if w, err := b.Svc.GetWorkflow(r.WorkflowID); err == nil && buttonsFor(w) {
+			can := b.Svc.Permissions(ctx, id, r)
+			var buttons []slack.Element
+			if can.Approve {
+				buttons = append(buttons, slack.Button(actionApprove, "Approve", r.ID, "primary"))
+			}
+			if can.Decline {
+				buttons = append(buttons, slack.Button(actionDecline, "Decline", r.ID, "danger"))
+			}
+			if len(buttons) > 0 {
+				blocks = append(blocks, slack.Actions("jit_actions_"+r.ID, buttons...))
+			}
+		}
 	}
 	blocks = append(blocks, slack.Section(slack.Mrkdwn(fmt.Sprintf("*:key: Your requests (%d)*", len(mine)))))
 	if len(mine) == 0 {
@@ -283,10 +296,17 @@ func (b *Bot) commandList() []slack.Block {
 	}
 }
 
-// reply answers an interaction with a message only the clicker sees.
+// reply answers an interaction with a message only the clicker sees. It
+// prefers the response_url: chat.postEphemeral fails where the bot is not a
+// member, which is where a /jit reply often is.
 func (b *Bot) reply(ctx context.Context, api slack.API, in *slack.Interaction, m slack.Message) {
-	channel := cmp.Or(in.Container.ChannelID, in.Channel.ID)
-	if err := api.PostEphemeral(ctx, channel, in.User.ID, m); err != nil {
+	var err error
+	if in.ResponseURL != "" {
+		err = api.Respond(ctx, in.ResponseURL, m)
+	} else {
+		err = api.PostEphemeral(ctx, cmp.Or(in.Container.ChannelID, in.Channel.ID), in.User.ID, m)
+	}
+	if err != nil {
 		b.log().Warn("slack: ephemeral reply", "err", err)
 	}
 }
