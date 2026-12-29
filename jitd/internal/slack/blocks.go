@@ -122,6 +122,14 @@ func Select(actionID, placeholder string, options []Text, initial Text) Element 
 	return e
 }
 
+// Initial pre-fills a text input.
+func (e Element) Initial(s string) Element {
+	if s != "" {
+		e["initial_value"] = s
+	}
+	return e
+}
+
 // Confirm makes a button ask "are you sure" before Slack reports the click.
 func (e Element) Confirm(title, text, ok string) Element {
 	e["confirm"] = map[string]any{"title": Plain(title), "text": Plain(text), "confirm": Plain(ok), "deny": Plain("Cancel"), "style": "danger"}

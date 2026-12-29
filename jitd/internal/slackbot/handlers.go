@@ -37,10 +37,10 @@ func (b *Bot) handle(ctx context.Context, env slack.Envelope) any {
 		if err := json.Unmarshal(env.Payload, &cmd); err != nil {
 			return nil
 		}
-		word, _, _ := strings.Cut(strings.TrimSpace(cmd.Text), " ")
+		word, args, _ := strings.Cut(strings.TrimSpace(cmd.Text), " ")
 		switch strings.ToLower(word) {
 		case "request":
-			if m, ok := b.openRequestForm(ctx, api, cmd.TriggerID, cmd.UserID); !ok {
+			if m, ok := b.openRequestForm(ctx, api, cmd.TriggerID, cmd.UserID, strings.TrimSpace(args)); !ok {
 				return slack.Ephemeral(m)
 			}
 			return nil // the form is open; nothing to say in the channel
@@ -74,7 +74,7 @@ func (b *Bot) onAction(ctx context.Context, api slack.API, in *slack.Interaction
 	}
 	a := in.Actions[0]
 	if a.ActionID == actionRequestForm {
-		if m, ok := b.openRequestForm(ctx, api, in.TriggerID, in.User.ID); !ok {
+		if m, ok := b.openRequestForm(ctx, api, in.TriggerID, in.User.ID, ""); !ok {
 			b.reply(ctx, api, in, m)
 		}
 		return
@@ -326,6 +326,7 @@ func (b *Bot) commandList() []slack.Block {
 		slack.Divider(),
 		slack.Section(slack.Mrkdwn("*Commands*")),
 		slack.SectionButton(slack.Mrkdwn("• `/jit request`: ask for access for one of your devices"), slack.Button(actionRequestForm, "Request", "", "")),
+		slack.Section(slack.Mrkdwn("• `/jit request <flow> for <duration> because <reason>`: the same in one line, e.g. `for 1h`. The form opens if anything is unclear.")),
 		slack.Section(slack.Mrkdwn("• `/jit`: what is waiting for your approval, and your own requests")),
 		slack.Section(slack.Mrkdwn("• `/jit help`: this list")),
 	}
