@@ -247,6 +247,7 @@ func (c *Client) Respond(ctx context.Context, responseURL string, m Message) err
 		return fmt.Errorf("slack: not a Slack response URL: %q", responseURL)
 	}
 	body := Ephemeral(m)
+	body["replace_original"] = false // the clicked message may be a request everyone sees
 	b, err := json.Marshal(body)
 	if err != nil {
 		return err
