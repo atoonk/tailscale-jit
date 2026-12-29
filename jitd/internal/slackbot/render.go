@@ -18,6 +18,7 @@ const (
 	actionApprove = "jit_approve"
 	actionDecline = "jit_decline"
 	actionOpen    = "jit_open"
+	actionRevoke  = "jit_revoke"
 	// actionRequestForm is the Request button in /jit's command list.
 	actionRequestForm = "jit_request_form"
 	declineView       = "jit_decline"
@@ -33,6 +34,7 @@ type renderInput struct {
 	Mention string        // the requester's Slack user ID, if known
 	Counted int           // valid votes so far
 	Buttons bool          // Approve and Decline, for a pending request
+	Revoke  bool          // Revoke, for an approved or scheduled one
 }
 
 // render builds the Slack message for a request. It is the same in the
@@ -80,6 +82,8 @@ func render(in renderInput) slack.Message {
 			slack.Button(actionApprove, "Approve", r.ID, "primary"),
 			slack.Button(actionDecline, "Decline", r.ID, "danger"),
 			open))
+	} else if in.Revoke && revocable(r) {
+		blocks = append(blocks, slack.Actions("jit_actions", revokeButton(r), open))
 	} else {
 		blocks = append(blocks, slack.Actions("jit_actions", open))
 	}
@@ -87,6 +91,23 @@ func render(in renderInput) slack.Message {
 		Text:   fmt.Sprintf("Access request from %s: %s (%s)", r.Requester.Actor(), r.WorkflowName, r.Status),
 		Blocks: blocks,
 	}
+}
+
+// revocable says whether r is in a state Revoke ends.
+func revocable(r *jit.AccessRequest) bool {
+	return r.Status == jit.StatusApproved || r.Status == jit.StatusScheduled
+}
+
+func revokeButton(r *jit.AccessRequest) slack.Element {
+	// Confirm text is capped at 300 characters.
+	return slack.Button(actionRevoke, "Revoke", r.ID, "danger").Confirm("Revoke access?",
+		oneLine(r.WorkflowName, 120)+" for "+oneLine(r.Requester.Actor(), 80)+" ends now. This can't be undone.", "Revoke")
+}
+
+// revokeFor says whether Slack offers Revoke on a flow's requests. Unlike
+// buttonsFor, a disabled flow's access can still be ended.
+func revokeFor(w *jit.Workflow) bool {
+	return w != nil && (w.Slack == nil || !w.Slack.BrowserOnly)
 }
 
 // buttonsFor says whether a request's message gets Approve and Decline.

@@ -79,6 +79,10 @@ func (b *Bot) onAction(ctx context.Context, api slack.API, in *slack.Interaction
 		}
 		return
 	}
+	if a.ActionID == actionRevoke {
+		b.revoke(ctx, api, in, a.Value)
+		return
+	}
 	if a.ActionID != actionApprove && a.ActionID != actionDecline {
 		return // Open is a link; Slack still reports the click
 	}
@@ -131,6 +135,34 @@ func (b *Bot) onAction(ctx context.Context, api slack.API, in *slack.Interaction
 		say(":white_check_mark: *%s* for %s: %s. <%s|Open the request>", esc(r.WorkflowName), esc(r.Requester.Actor()), outcome, link)
 	}
 	b.log().Info("slack: approved", "id", reqID, "login", id.Login, "slack_user", id.SlackUser)
+}
+
+// revoke ends access for the clicker, who has confirmed. The service says
+// who may; everything said back is private.
+func (b *Bot) revoke(ctx context.Context, api slack.API, in *slack.Interaction, reqID string) {
+	say := func(format string, args ...any) { b.reply(ctx, api, in, text(fmt.Sprintf(format, args...))) }
+	link := b.requestLink(reqID)
+	id, err := b.resolve(ctx, api, in.User.ID)
+	if err != nil {
+		say(":no_entry: You can't revoke this from Slack: %s. You can still do it in the browser: %s", esc(err.Error()), link)
+		return
+	}
+	r, err := b.Svc.GetRequest(ctx, id, reqID)
+	if err != nil {
+		say(":no_entry: You can't revoke this access: only the requester, an approver or an admin can, and Slack matched you to *%s*.", esc(id.Login))
+		return
+	}
+	if w, err := b.Svc.GetWorkflow(r.WorkflowID); err == nil && !revokeFor(w) {
+		say("This approval flow is decided in the browser only: %s", link)
+		b.RequestChanged(r, jit.Event{}) // the button should not be there; redraw
+		return
+	}
+	if _, err := b.Svc.Revoke(ctx, id, reqID, ""); err != nil {
+		say(":no_entry: Couldn't revoke: %s (Slack matched you to *%s*.) <%s|Open the request>", esc(jit.AsError(err).Message), esc(id.Login), link)
+		return
+	}
+	b.log().Info("slack: revoked", "id", reqID, "login", id.Login, "slack_user", id.SlackUser)
+	say(":no_entry: You revoked *%s* for %s. <%s|Open the request> to see that the access is gone.", esc(r.WorkflowName), esc(r.Requester.Actor()), link)
 }
 
 // declineForm is the decline form for reqID, or a notice saying why userID
@@ -280,6 +312,9 @@ func (b *Bot) onCommand(ctx context.Context, api slack.API, cmd *slack.SlashComm
 		}
 		blocks = append(blocks, slack.SectionButton(slack.Mrkdwn(fmt.Sprintf("*%s* on `%s`\n%s", esc(r.WorkflowName), esc(r.Requester.DeviceName), state)),
 			slack.LinkButton(actionOpen+"_"+r.ID, "Open", b.requestLink(r.ID))))
+		if w, err := b.Svc.GetWorkflow(r.WorkflowID); err == nil && revokeFor(w) && revocable(r) {
+			blocks = append(blocks, slack.Actions("jit_actions_"+r.ID, revokeButton(r)))
+		}
 	}
 	blocks = append(blocks, b.commandList()...)
 	return slack.Message{Text: fmt.Sprintf("JIT access: %d waiting for your approval, %d of your own requests", len(waiting), len(mine)), Blocks: blocks}

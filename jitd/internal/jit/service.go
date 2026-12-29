@@ -1502,6 +1502,9 @@ func (s *Service) revoke(ctx context.Context, actor Identity, id, note string) (
 	if !isSelf(actor, r.Requester) && !s.matches(ctx, w.Approvers, actor) && !s.IsAdmin(ctx, actor) {
 		return nil, forbidden("only the requester, an approver in approval flow %q or an admin can revoke", w.Name)
 	}
+	if err := browserOnly(actor, w); err != nil {
+		return nil, err
+	}
 	now := s.now()
 	r.UpdatedAt = now
 	if r.Status == StatusScheduled {

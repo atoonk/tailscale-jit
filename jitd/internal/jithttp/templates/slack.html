@@ -112,7 +112,7 @@
   <h2>How it works</h2>
   <ul>
     <li>Each approval flow can post new requests to a channel, and send each approver a direct message. The message updates itself as the request is approved, declined, expires or is revoked.</li>
-    <li><b>Approve</b> and <b>Decline</b> in Slack run the same checks as the browser: who may approve, no self-approval unless the flow allows it, how many approvals it needs. Revoking stays in the browser.</li>
+    <li><b>Approve</b> and <b>Decline</b> in Slack run the same checks as the browser: who may approve, no self-approval unless the flow allows it, how many approvals it needs. <b>Revoke</b> in Slack has the same rules too: the requester, an approver or an admin.</li>
     <li>In the browser, Tailscale says who you are. In Slack, jitd goes by your Slack email: you must be a full member of this workspace (no guests, no one from a shared channel's other company) with a confirmed email in an allowed domain, that email must be your Tailscale login, and that login must own a device on the tailnet. Decisions made this way are marked <i>via Slack</i> on the request, with the Slack account that made them.</li>
     <li>For a flow that should only be decided in the browser, turn on <b>Browser only</b> on its page: its messages then carry no buttons.</li>
     <li><code>/jit</code> in Slack lists what is waiting for you and your own requests. <code>/jit request</code> asks for access: pick a flow and one of your own devices (Tailscale lists them by your login).</li>

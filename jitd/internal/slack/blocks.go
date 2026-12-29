@@ -122,6 +122,12 @@ func Select(actionID, placeholder string, options []Text, initial Text) Element 
 	return e
 }
 
+// Confirm makes a button ask "are you sure" before Slack reports the click.
+func (e Element) Confirm(title, text, ok string) Element {
+	e["confirm"] = map[string]any{"title": Plain(title), "text": Plain(text), "confirm": Plain(ok), "deny": Plain("Cancel"), "style": "danger"}
+	return e
+}
+
 // TextInput is a plain text field.
 func TextInput(actionID, placeholder string, multiline bool) Element {
 	return Element{"type": "plain_text_input", "action_id": actionID, "multiline": multiline, "placeholder": Plain(placeholder)}
